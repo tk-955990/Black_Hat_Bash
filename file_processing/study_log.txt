@@ -1,0 +1,13 @@
+IP DATE METHOD PATH STATUS BYTES AGENT
+13.66.139.0 2020-12-19 GET /index.php 200 32653 bingbot
+157.48.153.185 2020-12-19 GET /apache-log/access.log 200 233 Chrome
+157.48.153.185 2020-12-19 GET /favicon.ico 404 217 Chrome
+216.244.66.230 2020-12-19 GET /robots.txt 200 304 DotBot
+54.36.148.92 2020-12-19 GET /index.php 200 30662 AhrefsBot
+92.101.35.224 2020-12-19 GET /administrator/index.php 200 4263 MSIE
+73.166.162.225 2020-12-19 GET /apache-log/access.log 200 1299 Chrome
+73.166.162.225 2020-12-19 GET /favicon.ico 404 217 Chrome
+54.36.148.108 2020-12-19 GET /robots.txt 200 304 AhrefsBot
+54.36.148.1 2020-12-19 GET /index.php 200 30618 AhrefsBot
+162.158.203.24 2020-12-19 GET /apache-log/access.log 200 2164 unknown
+35.237.4.214 2020-12-19 GET /administrator/%22 404 226 Discordbot
