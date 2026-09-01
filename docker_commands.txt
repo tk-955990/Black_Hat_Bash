@@ -1,0 +1,340 @@
+Docker コマンド学習メモ
+========================
+
+■ 1. 起動中のコンテナを確認
+
+docker ps
+
+主な表示項目:
+  CONTAINER ID  コンテナID
+  IMAGE         使用しているイメージ
+  COMMAND       実行コマンド
+  CREATED       作成時刻
+  STATUS        状態
+  PORTS         ポート
+  NAMES         コンテナ名
+
+
+■ 2. 起動中のコンテナ数を数える
+
+docker ps --format '{{.Names}}' | wc -l
+
+docker ps はヘッダーを含むため、
+
+  docker ps | wc -l
+
+では「コンテナ数 + 1行」になる。
+
+例:
+  9行 = ヘッダー1行 + コンテナ8台
+
+
+■ 3. --format で必要な項目だけ表示
+
+例:
+docker ps --format '{{.ID}} {{.Names}} {{.Ports}} {{.Status}}'
+
+注意:
+  {{.ID}}{{.Names}}
+のように区切りを入れないと、値が連結して表示される。
+
+見やすくする例:
+docker ps --format '{{.ID}},{{.Names}},{{.Ports}},{{.Status}}'
+
+表形式:
+docker ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}\t{{.Status}}'
+
+
+■ 4. フィールド名について
+
+通常の docker ps の見出し:
+
+  CONTAINER ID
+  IMAGE
+  STATUS
+  PORTS
+  NAMES
+
+と、--format で使うフィールド名は同じ表記ではない。
+
+例:
+  {{.ID}}
+  {{.Image}}
+  {{.Status}}
+  {{.Ports}}
+  {{.Names}}
+
+大文字・小文字は区別される。
+
+  .Names   OK
+  .names   NG
+  .NAMES   NG
+
+「. + 先頭大文字」と決めつけず、
+Dockerが定義した正確なフィールド名を使用する。
+
+
+■ 5. フィールド名をJSONから確認
+
+docker ps --format json | head -1 | jq 'keys'
+
+処理の流れ:
+
+  docker ps --format json
+      ↓
+  JSON形式で出力
+      ↓
+  head -1
+      ↓
+  最初の1コンテナだけ残す
+      ↓
+  jq 'keys'
+      ↓
+  JSONのキー名だけ表示
+
+head:
+  head      先頭10行
+  head -1   先頭1行
+  head -5   先頭5行
+
+jq の keys:
+  JSONオブジェクトのキー名を一覧表示するフィルタ。
+
+注意:
+  jq 'keys'   OK
+  jq 'Keys'   NG
+
+jqも大文字・小文字を区別する。
+
+
+■ 6. JSONの key と value
+
+例:
+
+  "Names":"p-web-02"
+
+  Names     = key
+  p-web-02  = value
+
+jqでは:
+
+  jq 'keys'     キー一覧
+  jq '.Names'   Namesの値
+
+Dockerテンプレートでは:
+
+  {{.Names}}
+
+※ jq の .Names と Docker の {{.Names}} は見た目が似ているが別の仕組み。
+
+
+■ 7. シングルクォートとダブルクォート
+
+以下は今回のDockerテンプレートではどちらも使用可能。
+
+docker ps --format '{{.Names}}'
+docker ps --format "{{.Names}}"
+
+ただしBashでは:
+
+  '...'  中身をほぼそのまま渡す
+  "..."  $変数などを展開する
+
+Dockerテンプレートをそのまま渡す場合は、
+シングルクォートが分かりやすい。
+
+
+■ 8. awk の -F
+
+-F は sed のオプションではなく awk のフィールド区切り指定。
+
+awk -F ','
+
+意味:
+  「入力に存在する , を区切り文字として読む」
+
+-F ',' がカンマを追加するわけではない。
+
+例:
+docker ps --format '{{.ID}},{{.Names}},{{.Size}},{{.Status}}' |
+    awk -F ',' '{print $1, $2, $3, $4}'
+
+  $1 = ID
+  $2 = Names
+  $3 = Size
+  $4 = Status
+
+awkで出力側の区切りを指定する場合:
+
+  OFS=","
+
+例:
+docker ps --format '{{.ID}} {{.Names}}' |
+    awk 'BEGIN {OFS=","} {print $1, $2}'
+
+覚え方:
+  FS  = Input側の区切り
+  OFS = Output側の区切り
+
+
+■ 9. sed / awk / jq の役割
+
+sed
+  行や文字列の置換・編集が得意
+
+awk
+  フィールド（列）単位の処理が得意
+
+jq
+  JSONの処理が得意
+
+
+■ 10. docker stats
+
+起動中コンテナのCPU・メモリ・ネットワークなどを確認:
+
+docker stats
+
+リアルタイム表示を終了:
+  Ctrl + C
+
+1回だけ取得:
+docker stats --no-stream
+
+
+■ 11. docker stats のフィールド確認
+
+docker ps と docker stats では使用可能なフィールドが異なる。
+
+確認:
+
+docker stats --no-stream --format json | head -1 | jq 'keys'
+
+今回確認できたフィールド:
+
+  BlockIO
+  CPUPerc
+  Container
+  ID
+  MemPerc
+  MemUsage
+  Name
+  NetIO
+  PIDs
+
+例:
+
+docker stats --no-stream \
+  --format '{{.ID}} {{.Name}} {{.CPUPerc}} {{.NetIO}}'
+
+メモリ確認:
+
+docker stats --no-stream \
+  --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'
+
+
+■ 12. フィールド名エラーの読み方
+
+例:
+
+  can't evaluate field NetID
+
+これは .NetID というフィールドが存在しないという意味。
+
+JSONのkeysを確認すると:
+
+  "NetIO"
+
+なので正しくは:
+
+  {{.NetIO}}
+
+同様に:
+
+  {{.Cpu}}      NG
+  {{.CPUPerc}}  OK
+
+正確なフィールド名を確認して使用する。
+
+
+■ 13. パイプ | の向き
+
+加工したいコマンドを左側に置く。
+
+正しい例:
+
+docker ps ... | sed ...
+docker ps ... | awk ...
+docker ps --format json | jq ...
+
+意味:
+
+  左のコマンドの標準出力
+             ↓
+             |
+             ↓
+  右のコマンドの標準入力
+
+
+■ 14. 終了コード
+
+直前の終了コード:
+
+echo $?
+
+基本:
+  0       成功
+  1〜255  成功ではない
+
+ただし0以外の詳しい意味はコマンドごとに異なる。
+
+今回の例:
+  Bashの構文エラー → exit 2
+
+grepの例:
+  0  一致した
+  1  一致しなかった
+  2  エラー
+
+ble.shを使用している場合:
+  [ble: exit 1]
+  [ble: exit 2]
+などとして表示されることがある。
+
+
+■ 15. クォート閉じ忘れ
+
+誤り:
+
+docker ps --format '{{.Names}}
+| wc -l
+
+シングルクォートを閉じていないため:
+
+  unexpected EOF while looking for matching `''
+
+正しい:
+
+docker ps --format '{{.Names}}' | wc -l
+
+EOF = End Of File
+ここでは「入力の最後まで対応する ' を探したが見つからなかった」という意味。
+
+
+■ 16. Dockerコンテナとメモリ
+
+起動中（Up）のコンテナは基本的にRAMを使用する。
+
+ただしDockerコンテナはVMのようにOS全体を個別起動するのではなく、
+ホストLinuxのカーネルを共有するため、一般にVMより軽量。
+
+実際の使用量は:
+
+docker stats --no-stream
+
+または:
+
+docker stats --no-stream \
+  --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'
+
+で確認する。
